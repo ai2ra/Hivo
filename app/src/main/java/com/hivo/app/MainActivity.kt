@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { HomeScreen() } }
+        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF000000), onPrimary = Color.White)) { HomeScreen() } }
     }
 }
 
@@ -31,7 +31,7 @@ fun HomeScreen() {
         StatCard("Pool balance", "₹ 37,500")
         StatCard("My savings", "₹ 1,500")
         StatCard("Interest earned", "₹ 120")
-        Button(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Pay this week (₹100)") }
+        Button(onClick = {}, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB000), contentColor = Color.Black)) { Text("Pay this week (₹100)") }
         OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Request loan") }
     }
 }
