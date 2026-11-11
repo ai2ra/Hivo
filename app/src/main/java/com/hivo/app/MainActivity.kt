@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -91,15 +92,15 @@ fun HomeScreen(onSignOut: () -> Unit) {
                 if (d.exists()) {
                     isMember = true
                     status = "Welcome, ${d.getString("name") ?: ""} (${d.getString("role") ?: "member"})"
-                } else status = "Not registered as a member yet. Ask the admin."
+                } else status = "No members document found.\nUID: $uid"
             }
-            .addOnFailureListener { status = "Not registered as a member yet. Ask the admin." }
+            .addOnFailureListener { e -> status = "Error: ${e.localizedMessage}\nUID: $uid" }
     }
 
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("Hivo", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-        Text(status, color = Color.Gray)
+        SelectionContainer { Text(status, color = Color.Gray) }
         if (isMember) {
             StatCard("Pool balance", "₹ 37,500")
             StatCard("My savings", "₹ 1,500")
