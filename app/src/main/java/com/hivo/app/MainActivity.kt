@@ -2,6 +2,7 @@ package com.hivo.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,7 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import java.time.format.DateTimeFormatter
 
 private val Gold = Color(0xFFFFB000)
 
@@ -24,15 +25,47 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color.Black, onPrimary = Color.White)) {
-                var loggedIn by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
-                if (loggedIn) {
-                    HomeScreen(onSignOut = { FirebaseAuth.getInstance().signOut(); loggedIn = false })
-                } else {
-                    LoginScreen(onLoggedIn = { loggedIn = true })
-                }
-            }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Color.Black, onPrimary = Color.White)) { App() }
         }
+    }
+}
+
+@Composable
+fun App() {
+    var loggedIn by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
+    if (loggedIn) Root(onSignOut = { FirebaseAuth.getInstance().signOut(); loggedIn = false })
+    else LoginScreen(onLoggedIn = { loggedIn = true })
+}
+
+@Composable
+fun Root(onSignOut: () -> Unit) {
+    val uid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+    var me by remember { mutableStateOf<Member?>(null) }
+    var status by remember { mutableStateOf("Checking membership...") }
+    var screen by remember { mutableStateOf("home") }
+
+    LaunchedEffect(uid) {
+        Repo.db().collection("members").document(uid).get()
+            .addOnSuccessListener { d ->
+                if (d.exists()) me = Member(d.id, d.getString("name") ?: "", d.getString("phone") ?: "", d.getString("role") ?: "member")
+                else status = "No members document found.\nUID: $uid"
+            }
+            .addOnFailureListener { e -> status = "Error: ${e.localizedMessage}\nUID: $uid" }
+    }
+
+    val m = me
+    if (m == null) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(Modifier.height(24.dp))
+            Text("Hivo", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+            SelectionContainer { Text(status, color = Color.Gray) }
+            TextButton(onClick = onSignOut) { Text("Sign out") }
+        }
+    } else if (screen == "payments" && m.role == "admin") {
+        BackHandler { screen = "home" }
+        PaymentsScreen(onBack = { screen = "home" })
+    } else {
+        HomeScreen(m, onPayments = { screen = "payments" }, onSignOut = onSignOut)
     }
 }
 
@@ -80,37 +113,33 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
 }
 
 @Composable
-fun HomeScreen(onSignOut: () -> Unit) {
-    val user = FirebaseAuth.getInstance().currentUser
-    var status by remember { mutableStateOf("Checking membership...") }
-    var isMember by remember { mutableStateOf(false) }
-
-    LaunchedEffect(user?.uid) {
-        val uid = user?.uid ?: return@LaunchedEffect
-        FirebaseFirestore.getInstance().collection("members").document(uid).get()
-            .addOnSuccessListener { d ->
-                if (d.exists()) {
-                    isMember = true
-                    status = "Welcome, ${d.getString("name") ?: ""} (${d.getString("role") ?: "member"})"
-                } else status = "No members document found.\nUID: $uid"
-            }
-            .addOnFailureListener { e -> status = "Error: ${e.localizedMessage}\nUID: $uid" }
-    }
+fun HomeScreen(me: Member, onPayments: () -> Unit, onSignOut: () -> Unit) {
+    val contribs = rememberContributions()
+    val weekly = rememberWeeklyAmount()
+    val sunday = Repo.currentSunday()
+    val paidThisWeek = contribs.any { it.memberId == me.id && it.weekStart == sunday.toString() }
+    val pool = contribs.sumOf { it.amountPaise }
+    val mine = contribs.filter { it.memberId == me.id }.sumOf { it.amountPaise }
+    val fmt = DateTimeFormatter.ofPattern("dd MMM")
 
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("Hivo", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-        SelectionContainer { Text(status, color = Color.Gray) }
-        if (isMember) {
-            StatCard("Pool balance", "₹ 37,500")
-            StatCard("My savings", "₹ 1,500")
-            StatCard("Interest earned", "₹ 120")
+        Text("Welcome, ${me.name} (${me.role})", color = Color.Gray)
+        StatCard("Pool balance", rupees(pool))
+        StatCard("My savings", rupees(mine))
+        StatCard("Interest earned", rupees(0))
+        StatCard(
+            "This week (Sunday ${sunday.format(fmt)}) • due ${rupees(weekly)}",
+            if (paidThisWeek) "Paid ✓" else "Pending"
+        )
+        if (me.role == "admin") {
             Button(
-                onClick = {}, modifier = Modifier.fillMaxWidth(),
+                onClick = onPayments, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
-            ) { Text("Pay this week (₹100)") }
-            OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Request loan") }
+            ) { Text("Record weekly payments") }
         }
+        OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Request loan") }
         TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }
