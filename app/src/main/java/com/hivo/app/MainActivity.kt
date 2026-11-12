@@ -64,8 +64,11 @@ fun Root(onSignOut: () -> Unit) {
     } else if (screen == "payments" && m.role == "admin") {
         BackHandler { screen = "home" }
         PaymentsScreen(onBack = { screen = "home" })
+    } else if (screen == "members" && m.role == "admin") {
+        BackHandler { screen = "home" }
+        MembersScreen(onBack = { screen = "home" })
     } else {
-        HomeScreen(m, onPayments = { screen = "payments" }, onSignOut = onSignOut)
+        HomeScreen(m, onPayments = { screen = "payments" }, onMembers = { screen = "members" }, onSignOut = onSignOut)
     }
 }
 
@@ -113,7 +116,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
 }
 
 @Composable
-fun HomeScreen(me: Member, onPayments: () -> Unit, onSignOut: () -> Unit) {
+fun HomeScreen(me: Member, onPayments: () -> Unit, onMembers: () -> Unit, onSignOut: () -> Unit) {
     val contribs = rememberContributions()
     val weekly = rememberWeeklyAmount()
     val sunday = Repo.currentSunday()
@@ -138,6 +141,7 @@ fun HomeScreen(me: Member, onPayments: () -> Unit, onSignOut: () -> Unit) {
                 onClick = onPayments, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)
             ) { Text("Record weekly payments") }
+            OutlinedButton(onClick = onMembers, modifier = Modifier.fillMaxWidth()) { Text("Manage members") }
         }
         OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Request loan") }
         TextButton(onClick = onSignOut) { Text("Sign out") }
