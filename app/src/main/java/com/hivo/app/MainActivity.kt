@@ -67,8 +67,11 @@ fun Root(onSignOut: () -> Unit) {
     } else if (screen == "members" && m.role == "admin") {
         BackHandler { screen = "home" }
         MembersScreen(onBack = { screen = "home" })
+    } else if (screen == "loans") {
+        BackHandler { screen = "home" }
+        LoansScreen(m, onBack = { screen = "home" })
     } else {
-        HomeScreen(m, onPayments = { screen = "payments" }, onMembers = { screen = "members" }, onSignOut = onSignOut)
+        HomeScreen(m, onPayments = { screen = "payments" }, onMembers = { screen = "members" }, onLoans = { screen = "loans" }, onSignOut = onSignOut)
     }
 }
 
@@ -116,12 +119,15 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
 }
 
 @Composable
-fun HomeScreen(me: Member, onPayments: () -> Unit, onMembers: () -> Unit, onSignOut: () -> Unit) {
+fun HomeScreen(me: Member, onPayments: () -> Unit, onMembers: () -> Unit, onLoans: () -> Unit, onSignOut: () -> Unit) {
     val contribs = rememberContributions()
     val weekly = rememberWeeklyAmount()
     val sunday = Repo.currentSunday()
     val paidThisWeek = contribs.any { it.memberId == me.id && it.weekStart == sunday.toString() }
-    val pool = contribs.sumOf { it.amountPaise }
+    val loans = rememberLoans()
+    val repayments = rememberRepayments()
+    val shares = rememberInterestShares()
+    val pool = poolPaise(contribs, repayments, loans)
     val mine = contribs.filter { it.memberId == me.id }.sumOf { it.amountPaise }
     val fmt = DateTimeFormatter.ofPattern("dd MMM")
 
@@ -131,7 +137,7 @@ fun HomeScreen(me: Member, onPayments: () -> Unit, onMembers: () -> Unit, onSign
         Text("Welcome, ${me.name} (${me.role})", color = Color.Gray)
         StatCard("Pool balance", rupees(pool))
         StatCard("My savings", rupees(mine))
-        StatCard("Interest earned", rupees(0))
+        StatCard("Interest earned", rupees(shares.filter { it.memberId == me.id }.sumOf { it.sharePaise }))
         StatCard(
             "This week (Sunday ${sunday.format(fmt)}) • due ${rupees(weekly)}",
             if (paidThisWeek) "Paid ✓" else "Pending"
@@ -143,7 +149,7 @@ fun HomeScreen(me: Member, onPayments: () -> Unit, onMembers: () -> Unit, onSign
             ) { Text("Record weekly payments") }
             OutlinedButton(onClick = onMembers, modifier = Modifier.fillMaxWidth()) { Text("Manage members") }
         }
-        OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Request loan") }
+        OutlinedButton(onClick = onLoans, modifier = Modifier.fillMaxWidth()) { Text(if (me.role == "admin") "Loans" else "Request loan") }
         TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }
